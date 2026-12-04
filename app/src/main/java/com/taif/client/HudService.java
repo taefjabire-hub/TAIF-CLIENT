@@ -1,10 +1,10 @@
 package com.taif.client;
 
+import android.app.ActivityManager;
 import android.app.Service;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
-import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.os.BatteryManager;
 import android.os.Handler;
@@ -24,6 +24,8 @@ import java.util.Locale;
 
 public class HudService extends Service {
     static final String PREFS = "taif_hud";
+    static final int[] COLORS = {0xFFFFFFFF, 0xFF9B5CFF, 0xFF00FF88, 0xFF00E5FF, 0xFFFF4D4D, 0xFFFFD54F};
+    static final String[] COLOR_NAMES = {"White", "Purple", "Green", "Cyan", "Red", "Yellow"};
     static boolean alive = false;
 
     private WindowManager wm;
@@ -39,11 +41,12 @@ public class HudService extends Service {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             ArrayList<String> parts = new ArrayList<>();
+            Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+
             if (sp.getBoolean("clock", true)) {
                 parts.add(fmt.format(new Date()));
             }
             if (sp.getBoolean("battery", true)) {
-                Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
                 int pct = -1;
                 if (b != null) {
                     int level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
@@ -51,6 +54,17 @@ public class HudService extends Service {
                     pct = level * 100 / scale;
                 }
                 parts.add(pct + "%");
+            }
+            if (sp.getBoolean("temp", false) && b != null) {
+                float c = b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10f;
+                parts.add(String.format(Locale.US, "%.0f\u00B0C", c));
+            }
+            if (sp.getBoolean("ram", false)) {
+                ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+                ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+                am.getMemoryInfo(mi);
+                int used = (int) (100 - mi.availMem * 100 / mi.totalMem);
+                parts.add("RAM " + used + "%");
             }
             if (sp.getBoolean("ping", false)) {
                 parts.add(ping < 0 ? "-- ms" : ping + " ms");
@@ -76,7 +90,6 @@ public class HudService extends Service {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
 
         hud = new TextView(this);
-        hud.setTextColor(Color.WHITE);
         hud.setPadding(16, 8, 16, 8);
         hud.setOnTouchListener((v, e) -> {
             if (e.getAction() == MotionEvent.ACTION_OUTSIDE) {
@@ -116,6 +129,7 @@ public class HudService extends Service {
 
     private void applyStyle() {
         hud.setTextSize(sp.getInt("size", 13));
+        hud.setTextColor(COLORS[sp.getInt("tcolor", 0) % COLORS.length]);
         int alpha = sp.getInt("alpha", 60);
         hud.setBackgroundColor((alpha * 255 / 100) << 24);
         int corner = sp.getInt("corner", 0);
