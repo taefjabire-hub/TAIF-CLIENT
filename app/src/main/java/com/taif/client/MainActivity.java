@@ -2,6 +2,7 @@ package com.taif.client;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -14,6 +15,7 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -24,6 +26,7 @@ public class MainActivity extends Activity {
     static final int PURPLE = Color.parseColor("#7C3AED");
     static final int LIGHT = Color.parseColor("#9B5CFF");
     static final int GRAY = Color.parseColor("#8888AA");
+    static final String[] CORNERS = {"Top-Left", "Top-Right", "Bottom-Left", "Bottom-Right"};
 
     FrameLayout content;
     LinearLayout tabs;
@@ -94,23 +97,75 @@ public class MainActivity extends Activity {
 
         if (idx == 0) {
             page.addView(text("Welcome to TAIF CLIENT", 20, Color.WHITE));
-            page.addView(text("Version 0.3  |  Bedrock Edition", 13, GRAY));
+            page.addView(text("Version 0.4  |  Bedrock Edition", 13, GRAY));
             page.addView(button("LAUNCH", v -> launchMc()));
             page.addView(button("CLIENT INFORMATION", v ->
-                    Toast.makeText(this, "TAIF CLIENT v0.3", Toast.LENGTH_SHORT).show()));
+                    Toast.makeText(this, "TAIF CLIENT v0.4", Toast.LENGTH_SHORT).show()));
             page.addView(button("CHECK FOR UPDATES", v ->
                     Toast.makeText(this, "You are on the latest version", Toast.LENGTH_SHORT).show()));
+            content.addView(page);
         } else if (idx == 1) {
             page.addView(text("HUD", 22, LIGHT));
-            page.addView(text("Clock + Battery overlay", 13, GRAY));
             page.addView(button("START HUD", v -> startHud()));
             page.addView(button("STOP HUD", v ->
                     stopService(new Intent(this, HudService.class))));
+            page.addView(toggle("Clock", "clock", true));
+            page.addView(toggle("Battery", "battery", true));
+            page.addView(toggle("Ping", "ping", false));
+            page.addView(toggle("CPS", "cps", false));
+            page.addView(cornerButton());
+            page.addView(cycle("Size", "size", new int[]{11, 13, 16, 20}, 13));
+            page.addView(cycle("Opacity %", "alpha", new int[]{0, 30, 60, 100}, 60));
+            ScrollView sv = new ScrollView(this);
+            sv.addView(page);
+            content.addView(sv);
         } else {
             page.addView(text(names[idx], 22, LIGHT));
             page.addView(text("Coming soon", 14, GRAY));
+            content.addView(page);
         }
-        content.addView(page);
+    }
+
+    SharedPreferences sp() {
+        return getSharedPreferences(HudService.PREFS, MODE_PRIVATE);
+    }
+
+    void refreshHud() {
+        if (HudService.alive) startService(new Intent(this, HudService.class));
+    }
+
+    Button toggle(String label, String key, boolean def) {
+        final boolean on = sp().getBoolean(key, def);
+        return button(label + ": " + (on ? "ON" : "OFF"), v -> {
+            sp().edit().putBoolean(key, !on).apply();
+            refreshHud();
+            show(1);
+        });
+    }
+
+    Button cycle(String label, String key, int[] vals, int def) {
+        final int cur = sp().getInt(key, def);
+        return button(label + ": " + cur, v -> {
+            int next = vals[0];
+            for (int i = 0; i < vals.length; i++) {
+                if (vals[i] == cur) {
+                    next = vals[(i + 1) % vals.length];
+                    break;
+                }
+            }
+            sp().edit().putInt(key, next).apply();
+            refreshHud();
+            show(1);
+        });
+    }
+
+    Button cornerButton() {
+        final int cur = sp().getInt("corner", 0);
+        return button("Position: " + CORNERS[cur], v -> {
+            sp().edit().putInt("corner", (cur + 1) % 4).apply();
+            refreshHud();
+            show(1);
+        });
     }
 
     TextView text(String s, int size, int color) {
