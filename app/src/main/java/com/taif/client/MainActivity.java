@@ -5,7 +5,9 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -92,12 +94,18 @@ public class MainActivity extends Activity {
 
         if (idx == 0) {
             page.addView(text("Welcome to TAIF CLIENT", 20, Color.WHITE));
-            page.addView(text("Version 0.2  |  Bedrock Edition", 13, GRAY));
+            page.addView(text("Version 0.3  |  Bedrock Edition", 13, GRAY));
             page.addView(button("LAUNCH", v -> launchMc()));
             page.addView(button("CLIENT INFORMATION", v ->
-                    Toast.makeText(this, "TAIF CLIENT v0.2", Toast.LENGTH_SHORT).show()));
+                    Toast.makeText(this, "TAIF CLIENT v0.3", Toast.LENGTH_SHORT).show()));
             page.addView(button("CHECK FOR UPDATES", v ->
                     Toast.makeText(this, "You are on the latest version", Toast.LENGTH_SHORT).show()));
+        } else if (idx == 1) {
+            page.addView(text("HUD", 22, LIGHT));
+            page.addView(text("Clock + Battery overlay", 13, GRAY));
+            page.addView(button("START HUD", v -> startHud()));
+            page.addView(button("STOP HUD", v ->
+                    stopService(new Intent(this, HudService.class))));
         } else {
             page.addView(text(names[idx], 22, LIGHT));
             page.addView(text("Coming soon", 14, GRAY));
@@ -129,6 +137,17 @@ public class MainActivity extends Activity {
         lp.setMargins(0, 20, 0, 0);
         bt.setLayoutParams(lp);
         return bt;
+    }
+
+    void startHud() {
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, "Allow 'Display over other apps', then press START HUD again",
+                    Toast.LENGTH_LONG).show();
+            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName())));
+        } else {
+            startService(new Intent(this, HudService.class));
+        }
     }
 
     void launchMc() {
